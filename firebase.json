@@ -6,18 +6,11 @@
       "firebase.json",
       "**/.*",
       "**/node_modules/**",
-      "backend/**",
-      "legacy/**"
+      "backend/**"
     ],
     "headers": [
       {
         "source": "/assets/**",
-        "headers": [
-          { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
-        ]
-      },
-      {
-        "source": "/chunks/**",
         "headers": [
           { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
         ]

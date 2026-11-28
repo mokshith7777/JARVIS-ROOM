@@ -1,0 +1,20 @@
+/* =========================================================
+ * JARVIS ROOM — Modular CSS3 Design Tokens
+ * ========================================================= */
+:root {
+    --glass: rgba(20, 22, 28, 0.78);
+    --glass-border: rgba(255, 255, 255, 0.16);
+    --ink: #F6F3EE;
+    --muted: rgba(246, 243, 238, 0.68);
+    --accent: #E86A33;
+    --cyan: #38BDF8;
+    --violet: #7B61FF;
+  }
+
+:root {
+  --glass-blur: blur(18px);
+  --glass-border: rgba(255, 255, 255, 0.14);
+  --glow-cyan: 0 0 24px rgba(56, 189, 248, 0.35);
+  --glow-crimson: 0 0 24px rgba(255, 42, 75, 0.35);
+  --ease-cinematic: cubic-bezier(0.22, 1, 0.36, 1);
+}

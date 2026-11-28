@@ -3,14 +3,6 @@ declare module '*.glsl?raw' {
   export default shaderSource;
 }
 
-interface ImportMetaEnv {
-  readonly VITE_API_BASE_URL?: string;
-}
-
-interface ImportMeta {
-  readonly env: ImportMetaEnv;
-}
-
 export interface PaymentConfig {
   upiId: string;
   originalPriceDisplay: string;

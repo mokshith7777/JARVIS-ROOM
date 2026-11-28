@@ -1,16 +1,15 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>JARVIS ROOM — Realistic Interactive 3D Studio</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>JARVIS ROOM — Interactive 3D Studio</title>
+  <meta name="description" content="JARVIS ROOM — Interactive 3D WebGL/GLSL Studio, JARVIS PRO APK Launch Offer, and JARVIS Memories." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
 </head>
 <body>
-
 <canvas id="world"></canvas>
 <div id="portal-transition" style="position:fixed;inset:0;z-index:29;pointer-events:none;opacity:0;background:radial-gradient(circle at 50% 50%, rgba(224,252,255,0.96) 0%, rgba(56,189,248,0.82) 38%, rgba(6,12,18,0.95) 100%);transition:opacity 0.55s cubic-bezier(0.22,1,0.36,1);"></div>
 <video id="intro-video" playsinline webkit-playsinline preload="auto" muted style="position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:28;pointer-events:none;transform-origin:center center;transition:opacity 0.55s ease, transform 0.65s ease;"></video>
@@ -230,8 +229,6 @@
     <button class="pill-action" id="retry-btn" type="button">Retry</button>
   </div>
 </div>
-
-
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

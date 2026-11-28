@@ -1,7 +1,7 @@
 import type { PaymentConfig, ScreenConfig } from '../types/studio';
 
 export const API_BASE_URL: string =
-  (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
+  (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/+$/, '') || '';
 
 export const PAYMENT_CONFIG: PaymentConfig = {
   upiId: '9391050634@ibl',
@@ -35,7 +35,7 @@ export const SCREENS_CONFIG: ScreenConfig[] = [
     displayUrl: 'instagram.com/mokxith_jarvis',
     cta: 'Open Instagram ↗',
     embed: false,
-    body: 'Follow @mokxith_jarvis for JARVIS builds, 3D room updates, and studio previews.'
+    body: 'Follow @mokxith_jarvis on Instagram for JARVIS builds, 3D room updates, and studio previews.'
   },
   {
     tag: 'DESK TABLET · 03',
