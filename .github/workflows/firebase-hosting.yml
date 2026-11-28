@@ -1,4 +1,4 @@
-name: Deploy to Firebase Hosting
+name: Build and Deploy JARVIS ROOM
 
 on:
   push:
@@ -15,55 +15,89 @@ concurrency:
 
 jobs:
   deploy:
-    name: Validate and deploy JARVIS ROOM
+    name: Import source, build and deploy JARVIS ROOM
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      - name: Restore latest uploaded website as the public entry point
+      - name: Import uploaded JARVIS Studio source (one time)
         shell: bash
         run: |
           set -euo pipefail
-          source_file="public/index (2).html"
-          if [ -s "$source_file" ]; then
-            cp -- "$source_file" public/index.html
-            rm -- "$source_file"
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add public/index.html "$source_file"
-            git commit -m "Restore latest JARVIS ROOM public website entry point"
-            git push origin "HEAD:${GITHUB_REF_NAME}"
+          marker=".jarvis-studio-source-imported"
+          if [ -f "$marker" ]; then
+            echo "JARVIS Studio source was already imported; preserving subsequent repository edits."
+            exit 0
           fi
 
-      - name: Assemble external intro video
-        run: node scripts/assemble-media.mjs
+          archive="$RUNNER_TEMP/Jarvis-studio-source.zip"
+          extracted="$RUNNER_TEMP/jarvis-studio-source"
+          curl --fail --silent --show-error --location \
+            "https://d2ol7oe51mr4n9.cloudfront.net/user_36w07ZcBWsdrI99AHcLOA9Jldy5/4e052083-e120-4730-86c7-3a7a705bfece.zip" \
+            --output "$archive"
+          unzip -tq "$archive"
+          mkdir -p "$extracted"
+          unzip -q "$archive" -d "$extracted"
+          source_dir="$extracted/jarvis-room-fullstack"
 
-      - name: Validate website files and JavaScript modules
+          test -s "$source_dir/src/modules/studioEngine.ts"
+          test -s "$source_dir/src/main.ts"
+          test -s "$source_dir/index.html"
+          test -s "$source_dir/public/assets/intro-flight.mp4"
+
+          # Preserve the previous static site without letting Vite copy it into the new build.
+          if [ -d public ]; then
+            mkdir -p legacy
+            rm -rf legacy/public-archive
+            mv public legacy/public-archive
+          fi
+          mkdir -p public/assets
+          cp -a "$source_dir/src" ./src
+          cp -a "$source_dir/public/assets/." ./public/assets/
+          cp -a "$source_dir/backend" ./backend
+          cp "$source_dir/index.html" ./index.html
+          cp "$source_dir/package.json" ./package.json
+          cp "$source_dir/tsconfig.json" ./tsconfig.json
+          cp "$source_dir/vite.config.ts" ./vite.config.ts
+          cp "$source_dir/README.md" ./README.md
+          cp "$source_dir/.env.example" ./.env.example
+          cp "$source_dir/.firebaserc" ./.firebaserc
+          cp "$source_dir/firebase.json" ./firebase.json
+          touch "$marker"
+
+          echo "Imported source inventory:"
+          find src -type f | sort
+          echo "Imported media inventory:"
+          find public/assets -type f -printf '%p (%s bytes)\n' | sort
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Type-check and build Vite production site
+        run: npm run build
+
+      - name: Persist imported source files to main
         shell: bash
         run: |
           set -euo pipefail
-          test -s public/index.html || { echo "::error::public/index.html is missing or empty."; exit 1; }
-          test -s public/assets/intro.mp4 || { echo "::error::intro.mp4 was not assembled."; exit 1; }
-          node --check public/js/main.js
-          node --check scripts/assemble-media.mjs
-          node -e 'JSON.parse(require("node:fs").readFileSync("public/config/studio.json","utf8"))'
-          node <<'NODE'
-          const fs = require('node:fs');
-          const vm = require('node:vm');
-          const html = fs.readFileSync('public/index.html', 'utf8');
-          if (!/<!doctype html>/i.test(html)) throw new Error('public/index.html is missing its HTML doctype.');
-          if (!/<title[^>]*>\s*[^<]+\s*<\/title>/i.test(html)) throw new Error('public/index.html is missing a non-empty title.');
-          const scripts = [...html.matchAll(/<script(?![^>]*\bsrc\s*=)[^>]*>([\s\S]*?)<\/script\s*>/gi)];
-          let checked = 0;
-          for (const [index, match] of scripts.entries()) {
-            const source = match[1].trim();
-            if (!source) continue;
-            new vm.Script(source, { filename: `public/index.html:inline-script-${index + 1}` });
-            checked++;
-          }
-          console.log(`Website file validated; ${checked} inline script(s) passed syntax checks.`);
-          NODE
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git reset -q -- dist node_modules || true
+          if ! git diff --cached --quiet; then
+            git commit -m "Integrate uploaded JARVIS Studio source"
+            git push origin HEAD:main
+          else
+            echo "No source changes to commit."
+          fi
 
       - name: Validate Firebase service-account secret
         env:
@@ -80,7 +114,7 @@ jobs:
           try {
             account = JSON.parse(raw);
           } catch {
-            console.error('::error::Firebase secret is not valid raw JSON. Replace it with the complete contents of the downloaded Firebase service-account .json file. Do not add quotes, Markdown fences, or base64 encoding.');
+            console.error('::error::Firebase secret is not valid raw JSON.');
             process.exit(1);
           }
           const valid =
@@ -92,13 +126,13 @@ jobs:
             typeof account.private_key === 'string' &&
             account.private_key.includes('BEGIN PRIVATE KEY');
           if (!valid) {
-            console.error('::error::Firebase secret is valid JSON but is not a complete service-account key for project jarvis-studio-f0423.');
+            console.error('::error::Firebase secret is not a complete service-account key for jarvis-studio-f0423.');
             process.exit(1);
           }
-          console.log('Firebase service-account JSON structure and project ID validated. Secret contents were not printed.');
+          console.log('Firebase service-account validated; secret contents were not printed.');
           NODE
 
-      - name: Deploy to Firebase Hosting
+      - name: Deploy Vite dist to Firebase Hosting
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JARVIS_STUDIO_F0423 }}
@@ -106,24 +140,22 @@ jobs:
           target: jarvis-room
           channelId: live
 
-      - name: Verify live Firebase content matches this GitHub commit
+      - name: Verify live site serves the built JARVIS Studio entry point
         shell: bash
         run: |
           set -euo pipefail
           url="https://jarvis-studio-mokshith.web.app/"
           live_file="$(mktemp)"
           trap 'rm -f "$live_file"' EXIT
-
-          for attempt in {1..6}; do
-            if curl --fail --silent --show-error --location --compressed "${url}?github_deploy=${GITHUB_SHA}" -o "$live_file"; then
-              if cmp -s public/index.html "$live_file"; then
-                echo "Firebase Hosting is serving the exact public/index.html from commit ${GITHUB_SHA}."
+          for attempt in {1..8}; do
+            if curl --fail --silent --show-error --location --compressed "${url}?build=${GITHUB_SHA}-${attempt}" -o "$live_file"; then
+              if cmp -s dist/index.html "$live_file"; then
+                echo "Firebase is serving the Vite-built JARVIS Studio index.html."
                 exit 0
               fi
             fi
-            echo "Live content has not matched yet (attempt ${attempt}/6). Retrying..."
+            echo "Live content not updated yet (attempt ${attempt}/8)."
             sleep 5
           done
-
-          echo "::error::Firebase Hosting did not serve the exact public/index.html from this GitHub commit."
+          echo "::error::Firebase did not serve the built JARVIS Studio index.html."
           exit 1
