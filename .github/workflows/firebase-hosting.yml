@@ -57,6 +57,9 @@ jobs:
           mkdir -p public/assets
           mkdir -p src
           cp -a "$source_dir/src/." ./src/
+          cat > src/vite-env.d.ts <<'EOF'
+          /// <reference types="vite/client" />
+          EOF
           cp -a "$source_dir/public/assets/." ./public/assets/
           mkdir -p backend
           cp -a "$source_dir/backend/." ./backend/
