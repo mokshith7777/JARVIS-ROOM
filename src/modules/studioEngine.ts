@@ -1227,6 +1227,96 @@ export function bootJarvisStudio(): void {
   mountPhotoFrame(PHOTOS_CONFIG.memIron3, 8.75, 1.82, -4.18, 0, 1.10, 1.42, memGroup);
   mountPhotoFrame(PHOTOS_CONFIG.memIron4, 8.75, 1.82, 3.92, Math.PI, 1.10, 1.42, memGroup);
 
+  // JARVIS MEMORIES — sculpted stone console and live holographic exhibits.
+  // Keep the four wall-mounted Iron Man frames above; this adds the missing
+  // physical centerpiece rather than replacing the gallery with flat UI.
+  var memStone = new THREE.MeshStandardMaterial({
+    color: 0x343941, roughness: 0.34, metalness: 0.28
+  });
+  var memStoneEdge = new THREE.MeshStandardMaterial({
+    color: 0x151A22, roughness: 0.26, metalness: 0.62
+  });
+  var memDesk = new THREE.Group();
+  memDesk.position.set(8.72, 0, -0.05);
+  // Heavy floating-stone work surface with a polished dark-metal undercut.
+  var deskCore = new THREE.Mesh(new THREE.BoxGeometry(2.45, 0.16, 1.32), memStone);
+  deskCore.position.y = 0.88;
+  deskCore.castShadow = true;
+  deskCore.receiveShadow = true;
+  memDesk.add(deskCore);
+  var deskLowerLip = new THREE.Mesh(new THREE.BoxGeometry(2.52, 0.075, 1.38), memStoneEdge);
+  deskLowerLip.position.y = 0.775;
+  deskLowerLip.castShadow = true;
+  memDesk.add(deskLowerLip);
+  var deskTopInlay = new THREE.Mesh(new THREE.BoxGeometry(2.24, 0.012, 1.10),
+    new THREE.MeshStandardMaterial({ color: 0x202A35, roughness: 0.3, metalness: 0.42 }));
+  deskTopInlay.position.y = 0.966;
+  memDesk.add(deskTopInlay);
+  // Four monolithic supports, inset from the slab edges.
+  [[-0.98,-0.48],[0.98,-0.48],[-0.98,0.48],[0.98,0.48]].forEach(function (p) {
+    var leg = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.76, 0.19), memStoneEdge);
+    leg.position.set(p[0], 0.39, p[1]);
+    leg.castShadow = true;
+    memDesk.add(leg);
+    var foot = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.045, 0.25), matSilver);
+    foot.position.set(p[0], 0.035, p[1]);
+    memDesk.add(foot);
+  });
+  // Fine luminous seams make the stone console read as a designed 3D prop.
+  var deskFrontGlow = new THREE.Mesh(new THREE.BoxGeometry(1.82, 0.018, 0.018), matNeonRedLed);
+  deskFrontGlow.position.set(0, 0.84, 0.674);
+  memDesk.add(deskFrontGlow);
+  memGroup.add(memDesk);
+
+  var memHoloObjects = [];
+  var memHoloCore = new THREE.Group();
+  memHoloCore.position.set(8.72, 1.62, -0.05);
+  var memHoloBase = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.42, 0.075, 40), matObsidian);
+  memHoloBase.position.y = -0.60;
+  memHoloCore.add(memHoloBase);
+  var memHoloBaseRing = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.018, 10, 48),
+    new THREE.MeshBasicMaterial({ color: 0x38BDF8, transparent: true, opacity: 0.95 }));
+  memHoloBaseRing.rotation.x = Math.PI / 2;
+  memHoloBaseRing.position.y = -0.55;
+  memHoloCore.add(memHoloBaseRing);
+  var memHoloGlobe = new THREE.Mesh(new THREE.IcosahedronGeometry(0.34, 2), studioShaders.hologramGlobe);
+  memHoloGlobe.position.y = 0.02;
+  memHoloCore.add(memHoloGlobe);
+  var memHoloOrbitA = new THREE.Mesh(new THREE.TorusGeometry(0.49, 0.012, 8, 64),
+    new THREE.MeshBasicMaterial({ color: 0x38BDF8, transparent: true, opacity: 0.86 }));
+  memHoloOrbitA.rotation.set(1.05, 0.25, 0.15);
+  memHoloCore.add(memHoloOrbitA);
+  var memHoloOrbitB = new THREE.Mesh(new THREE.TorusGeometry(0.58, 0.008, 8, 64),
+    new THREE.MeshBasicMaterial({ color: 0xFF2A55, transparent: true, opacity: 0.78 }));
+  memHoloOrbitB.rotation.set(0.35, 0.9, 0.2);
+  memHoloCore.add(memHoloOrbitB);
+  memGroup.add(memHoloCore);
+  memHoloObjects.push(memHoloCore);
+
+  // Two smaller levitating crystal/data exhibits flank the central hologram.
+  [[8.05, 1.42, -0.05, 0x38BDF8], [9.38, 1.38, -0.05, 0xFF2A55]].forEach(function (p, i) {
+    var exhibit = new THREE.Group();
+    exhibit.position.set(p[0], p[1], p[2]);
+    var plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.20, 0.10, 24), matObsidian);
+    plinth.position.y = -0.43;
+    exhibit.add(plinth);
+    var halo = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.009, 8, 40),
+      new THREE.MeshBasicMaterial({ color: p[3], transparent: true, opacity: 0.9 }));
+    halo.rotation.x = Math.PI / 2;
+    halo.position.y = -0.35;
+    exhibit.add(halo);
+    var crystal = new THREE.Mesh(new THREE.OctahedronGeometry(i === 0 ? 0.19 : 0.16, 1),
+      new THREE.MeshBasicMaterial({ color: p[3], wireframe: true, transparent: true, opacity: 0.9 }));
+    crystal.position.y = -0.02;
+    exhibit.add(crystal);
+    var innerCrystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.105, 0),
+      new THREE.MeshBasicMaterial({ color: 0xDDF8FF, transparent: true, opacity: 0.62 }));
+    innerCrystal.position.y = -0.02;
+    exhibit.add(innerCrystal);
+    memGroup.add(exhibit);
+    memHoloObjects.push(exhibit);
+  });
+
   // 2 Realistic 3D Animated Ceiling Fans inside JARVIS MEMORIES
   var memFanRotors = [];
   function createCeilingFan(x, z) {
@@ -2535,6 +2625,10 @@ export function bootJarvisStudio(): void {
         memFanRotors[fi].rotation.y += memFanSpeed * 0.016;
       }
     }
+    memHoloObjects.forEach(function (object, index) {
+      object.rotation.y += (index === 0 ? 0.006 : 0.012) * (index === 1 ? -1 : 1);
+      object.position.y += Math.sin(t * 1.35 + index * 1.7) * 0.0009;
+    });
     var targetMemLight = memLightsOn ? (2.15 + Math.sin(t * 2.4) * 0.18) : 0.08;
     memRedLight1.intensity += (targetMemLight - memRedLight1.intensity) * 0.08;
     memRedLight2.intensity += (targetMemLight - memRedLight2.intensity) * 0.08;
