@@ -22,41 +22,48 @@ export function bootJarvisStudio(): void {
     },
     hallRight: {
       title: 'ARC REACTOR · MARK 1',
+      allowPhotoLoad: true,
       imageUrl: "/assets/arc-reactor-mark1.jpg",
       fallback: ['#050811', '#38BDF8', '#1E3A8A']
     },
     inspiration: {
       title: 'AMAZING SPIDER-MAN',
+      allowPhotoLoad: true,
       imageUrl: '/assets/spiderman-cosplay.jpg',
       backupUrl: '/assets/spiderman-cosplay-2022.jpg',
       fallback: ['#0B1528', '#D92626', '#1D4ED8']
     },
     craft: {
       title: 'IRON MAN · MARK 50',
+      allowPhotoLoad: true,
       imageUrl: '/assets/ironman-nycc-2018.jpg',
       backupUrl: '/assets/ironman-nycc-2023.jpg',
       fallback: ['#1C0909', '#B91C1C', '#F59E0B']
     },
     memIron1: {
-      title: 'IRON MAN · MARK 85',
+      title: 'IRON MAN · COSPLAY 2023',
+      allowPhotoLoad: true,
       imageUrl: '/assets/ironman-nycc-2023.jpg',
       backupUrl: '/assets/ironman-nycc-2018.jpg',
       fallback: ['#24070B', '#DC2626', '#F59E0B']
     },
     memIron2: {
-      title: 'IRON MAN · HELMET',
+      title: 'IRON MAN · COSPLAY 2018',
+      allowPhotoLoad: true,
       imageUrl: '/assets/ironman-nycc-2018.jpg',
       backupUrl: '/assets/ironman-nycc-2023.jpg',
       fallback: ['#18060A', '#B91C1C', '#FBBF24']
     },
     memIron3: {
-      title: 'IRON MAN · MARK III',
+      title: 'IRON MAN · COSPLAY 2023',
+      allowPhotoLoad: true,
       imageUrl: '/assets/ironman-nycc-2023.jpg',
       backupUrl: '/assets/ironman-nycc-2018.jpg',
       fallback: ['#0C1926', '#E11D48', '#38BDF8']
     },
     memIron4: {
-      title: 'IRON MAN · MARK 50',
+      title: 'IRON MAN · COSPLAY 2018',
+      allowPhotoLoad: true,
       imageUrl: '/assets/ironman-nycc-2018.jpg',
       backupUrl: '/assets/ironman-nycc-2023.jpg',
       fallback: ['#1C0909', '#DC2626', '#F59E0B']
@@ -380,9 +387,8 @@ export function bootJarvisStudio(): void {
     return tex;
   }
 
-  function makePosterTexture(cfg) {
-    // Draw a visible local fallback immediately; replace it only after the real
-    // same-origin asset has been fetched and decoded successfully.
+  function makePosterTexture(cfg, onPhotoLoaded) {
+    // A local canvas keeps every frame deterministic while the actual photo loads.
     var c = document.createElement('canvas');
     c.width = 512; c.height = 680;
     var ctx = c.getContext('2d');
@@ -408,49 +414,48 @@ export function bootJarvisStudio(): void {
     ctx.textAlign = 'center';
     ctx.fillText(cfg.title, 256, 585);
 
-    var tex = new THREE.CanvasTexture(c);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.needsUpdate = true;
-
-    // Use the deployed site's origin explicitly. Fetch/decode the actual local
-    // JPEG first, then replace the fallback texture's source in one operation.
-    var candidates = [cfg.imageUrl, cfg.backupUrl].filter(Boolean);
-    var candidateIndex = 0;
-    function loadNextPhoto() {
-      if (candidateIndex >= candidates.length) {
-        console.error('[JARVIS Room] No photo asset could be loaded for frame:', cfg.title, candidates);
-        return;
-      }
-      var path = candidates[candidateIndex++];
-      var resolvedUrl = new URL(path, window.location.origin).href;
-      fetch(resolvedUrl + (resolvedUrl.indexOf('?') === -1 ? '?photo-refresh=1' : '&photo-refresh=1'), {
-        method: 'GET',
-        cache: 'no-store',
-        credentials: 'same-origin'
-      }).then(function (response) {
-        if (!response.ok) throw new Error('HTTP ' + response.status + ' for ' + resolvedUrl);
-        var contentType = response.headers.get('content-type') || '';
-        if (contentType.indexOf('image/') !== 0) throw new Error('Unexpected content type "' + contentType + '" for ' + resolvedUrl);
-        return response.blob();
-      }).then(function (blob) {
-        if (typeof createImageBitmap === 'function') return createImageBitmap(blob);
-        return new Promise(function (resolve, reject) {
-          var image = new Image();
-          image.onload = function () { resolve(image); };
-          image.onerror = function () { reject(new Error('Image decode failed: ' + resolvedUrl)); };
-          image.src = URL.createObjectURL(blob);
-        });
-      }).then(function (image) {
-        tex.image = image;
-        tex.needsUpdate = true;
-        console.info('[JARVIS Room] Photo texture loaded:', cfg.title, resolvedUrl);
-      }).catch(function (error) {
-        console.error('[JARVIS Room] Photo texture failed:', cfg.title, resolvedUrl, error);
-        loadNextPhoto();
-      });
+    var fallbackTexture = new THREE.CanvasTexture(c);
+    if ('colorSpace' in fallbackTexture && THREE.SRGBColorSpace) {
+      fallbackTexture.colorSpace = THREE.SRGBColorSpace;
+    } else if (THREE.sRGBEncoding) {
+      fallbackTexture.encoding = THREE.sRGBEncoding;
     }
-    loadNextPhoto();
-    return tex;
+    fallbackTexture.needsUpdate = true;
+
+    // Replace the complete texture map after an HTMLImageElement has decoded.
+    // This avoids mutating a CanvasTexture's underlying source after GPU upload.
+    if (cfg.allowPhotoLoad && typeof onPhotoLoaded === 'function') {
+      var candidates = [cfg.imageUrl, cfg.backupUrl].filter(Boolean);
+      var candidateIndex = 0;
+      function tryNextPhoto() {
+        if (candidateIndex >= candidates.length) {
+          console.error('[JARVIS Studio] All photo sources failed:', cfg.title, candidates);
+          return;
+        }
+        var path = candidates[candidateIndex++];
+        var image = new Image();
+        image.decoding = 'async';
+        image.onload = function () {
+          var photoTexture = new THREE.Texture(image);
+          photoTexture.flipY = true;
+          if ('colorSpace' in photoTexture && THREE.SRGBColorSpace) {
+            photoTexture.colorSpace = THREE.SRGBColorSpace;
+          } else if (THREE.sRGBEncoding) {
+            photoTexture.encoding = THREE.sRGBEncoding;
+          }
+          photoTexture.needsUpdate = true;
+          onPhotoLoaded(photoTexture);
+          console.info('[JARVIS Studio] Photo texture rendered:', cfg.title, path, image.naturalWidth + 'x' + image.naturalHeight);
+        };
+        image.onerror = function () {
+          console.error('[JARVIS Studio] Photo source failed:', cfg.title, path);
+          tryNextPhoto();
+        };
+        image.src = new URL(path, window.location.origin).href;
+      }
+      tryNextPhoto();
+    }
+    return fallbackTexture;
   }
 
   /* =========================================================
@@ -805,9 +810,15 @@ export function bootJarvisStudio(): void {
     g.add(matBoard);
 
     var artMat = new THREE.MeshBasicMaterial({
-      map: makePosterTexture(cfg),
+      map: null,
       polygonOffset: true,
       polygonOffsetFactor: -2
+    });
+    artMat.map = makePosterTexture(cfg, function (photoTexture) {
+      var previousTexture = artMat.map;
+      artMat.map = photoTexture;
+      artMat.needsUpdate = true;
+      if (previousTexture) previousTexture.dispose();
     });
     var art = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.02, h - 0.02), artMat);
     art.position.z = 0.030;
