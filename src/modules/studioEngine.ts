@@ -381,7 +381,8 @@ export function bootJarvisStudio(): void {
   }
 
   function makePosterTexture(cfg) {
-    // Rich fallback poster immediately visible while/if remote image loads
+    // Draw a visible local fallback immediately; replace it only after the real
+    // same-origin asset has been fetched and decoded successfully.
     var c = document.createElement('canvas');
     c.width = 512; c.height = 680;
     var ctx = c.getContext('2d');
@@ -391,8 +392,6 @@ export function bootJarvisStudio(): void {
     g.addColorStop(1, '#090B10');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 512, 680);
-
-    // Stylized emblem backdrop
     ctx.fillStyle = fb[1];
     ctx.beginPath();
     ctx.arc(256, 290, 148, 0, Math.PI * 2);
@@ -410,27 +409,47 @@ export function bootJarvisStudio(): void {
     ctx.fillText(cfg.title, 256, 585);
 
     var tex = new THREE.CanvasTexture(c);
-    tex.encoding = THREE.sRGBEncoding;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
 
-    var imageLoader = new THREE.ImageLoader();
-    imageLoader.setCrossOrigin('anonymous');
-    function loadUrl(url, nextUrl) {
-      if (!url) return;
-      var resolvedUrl = new URL(url, window.location.href).href;
-      imageLoader.load(
-        resolvedUrl,
-        function (image) {
-          tex.image = image;
-          tex.needsUpdate = true;
-        },
-        undefined,
-        function (error) {
-          console.error('[JARVIS Room] Photo texture failed to load:', resolvedUrl, error);
-          if (nextUrl) loadUrl(nextUrl, null);
-        }
-      );
+    // Use the deployed site's origin explicitly. Fetch/decode the actual local
+    // JPEG first, then replace the fallback texture's source in one operation.
+    var candidates = [cfg.imageUrl, cfg.backupUrl].filter(Boolean);
+    var candidateIndex = 0;
+    function loadNextPhoto() {
+      if (candidateIndex >= candidates.length) {
+        console.error('[JARVIS Room] No photo asset could be loaded for frame:', cfg.title, candidates);
+        return;
+      }
+      var path = candidates[candidateIndex++];
+      var resolvedUrl = new URL(path, window.location.origin).href;
+      fetch(resolvedUrl + (resolvedUrl.indexOf('?') === -1 ? '?photo-refresh=1' : '&photo-refresh=1'), {
+        method: 'GET',
+        cache: 'no-store',
+        credentials: 'same-origin'
+      }).then(function (response) {
+        if (!response.ok) throw new Error('HTTP ' + response.status + ' for ' + resolvedUrl);
+        var contentType = response.headers.get('content-type') || '';
+        if (contentType.indexOf('image/') !== 0) throw new Error('Unexpected content type "' + contentType + '" for ' + resolvedUrl);
+        return response.blob();
+      }).then(function (blob) {
+        if (typeof createImageBitmap === 'function') return createImageBitmap(blob);
+        return new Promise(function (resolve, reject) {
+          var image = new Image();
+          image.onload = function () { resolve(image); };
+          image.onerror = function () { reject(new Error('Image decode failed: ' + resolvedUrl)); };
+          image.src = URL.createObjectURL(blob);
+        });
+      }).then(function (image) {
+        tex.image = image;
+        tex.needsUpdate = true;
+        console.info('[JARVIS Room] Photo texture loaded:', cfg.title, resolvedUrl);
+      }).catch(function (error) {
+        console.error('[JARVIS Room] Photo texture failed:', cfg.title, resolvedUrl, error);
+        loadNextPhoto();
+      });
     }
-    loadUrl(cfg.imageUrl, cfg.backupUrl || null);
+    loadNextPhoto();
     return tex;
   }
 
