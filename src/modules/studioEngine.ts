@@ -27,36 +27,38 @@ export function bootJarvisStudio(): void {
     },
     inspiration: {
       title: 'AMAZING SPIDER-MAN',
-      imageUrl: 'https://rukmini1.flixcart.com/image/1500/1500/l05lx8w0/poster/3/g/1/medium-amazing-spiderman-movie-d-on-fine-art-paper-hd-quality-original-imagcycz8ejdgkaq.jpeg?q=70',
-      backupUrl: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRn5EluqDYORSEKjIR9GsPRm9W--lIcy2LQPtkWj9OHKtqKXg9EHVG2Gnew&s=10',
+      imageUrl: '/assets/spiderman-cosplay.jpg',
+      backupUrl: '/assets/spiderman-cosplay-2022.jpg',
       fallback: ['#0B1528', '#D92626', '#1D4ED8']
     },
     craft: {
       title: 'IRON MAN · MARK 50',
-      imageUrl: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTzbYdT9wsYc-z3NxN8JNbMNTq9fc-5NwlKUNqAHB7-YED27GFlVy9GzZU&s=10',
+      imageUrl: '/assets/ironman-nycc-2018.jpg',
+      backupUrl: '/assets/ironman-nycc-2023.jpg',
       fallback: ['#1C0909', '#B91C1C', '#F59E0B']
     },
     memIron1: {
       title: 'IRON MAN · MARK 85',
-      imageUrl: 'https://cdna.artstation.com/p/assets/images/images/040/909/316/large/maro-valls-ironman-portrait-v5-final-artstation.jpg?1630235238',
-      backupUrl: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSaQTYZL7VAaRjOxK83avpEt-Bcx0MRYCU2wfX4QzK4GcsWed1d3-m_81H6&s=10',
+      imageUrl: '/assets/ironman-nycc-2023.jpg',
+      backupUrl: '/assets/ironman-nycc-2018.jpg',
       fallback: ['#24070B', '#DC2626', '#F59E0B']
     },
     memIron2: {
       title: 'IRON MAN · HELMET',
-      imageUrl: 'https://c4.wallpaperflare.com/wallpaper/24/304/957/iron-man-marvel-cinematic-universe-wallpaper-preview.jpg',
-      backupUrl: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ8n3WkTrfbbw5Yk83-na-ja5L7ctNH6iSMy-mrB5pteih9_3kgw4l4844&s=10',
+      imageUrl: '/assets/ironman-nycc-2018.jpg',
+      backupUrl: '/assets/ironman-nycc-2023.jpg',
       fallback: ['#18060A', '#B91C1C', '#FBBF24']
     },
     memIron3: {
       title: 'IRON MAN · MARK III',
-      imageUrl: 'https://i.etsystatic.com/48229522/r/il/bb8b01/5659939967/il_fullxfull.5659939967_8iy7.jpg',
-      backupUrl: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcS3RQxM91a7j8N-2Tif2KdF5BMCZN8C1BBOTDgdJO88fprfogJqsicAkC0&s=10',
+      imageUrl: '/assets/ironman-nycc-2023.jpg',
+      backupUrl: '/assets/ironman-nycc-2018.jpg',
       fallback: ['#0C1926', '#E11D48', '#38BDF8']
     },
     memIron4: {
       title: 'IRON MAN · MARK 50',
-      imageUrl: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTzbYdT9wsYc-z3NxN8JNbMNTq9fc-5NwlKUNqAHB7-YED27GFlVy9GzZU&s=10',
+      imageUrl: '/assets/ironman-nycc-2018.jpg',
+      backupUrl: '/assets/ironman-nycc-2023.jpg',
       fallback: ['#1C0909', '#DC2626', '#F59E0B']
     }
   };
@@ -410,18 +412,23 @@ export function bootJarvisStudio(): void {
     var tex = new THREE.CanvasTexture(c);
     tex.encoding = THREE.sRGBEncoding;
 
+    var imageLoader = new THREE.ImageLoader();
+    imageLoader.setCrossOrigin('anonymous');
     function loadUrl(url, nextUrl) {
       if (!url) return;
-      var img = new Image();
-      if (!url.startsWith('data:')) img.crossOrigin = 'anonymous';
-      img.onload = function () {
-        tex.image = img;
-        tex.needsUpdate = true;
-      };
-      img.onerror = function () {
-        if (nextUrl) loadUrl(nextUrl, null);
-      };
-      img.src = url;
+      var resolvedUrl = new URL(url, window.location.href).href;
+      imageLoader.load(
+        resolvedUrl,
+        function (image) {
+          tex.image = image;
+          tex.needsUpdate = true;
+        },
+        undefined,
+        function (error) {
+          console.error('[JARVIS Room] Photo texture failed to load:', resolvedUrl, error);
+          if (nextUrl) loadUrl(nextUrl, null);
+        }
+      );
     }
     loadUrl(cfg.imageUrl, cfg.backupUrl || null);
     return tex;

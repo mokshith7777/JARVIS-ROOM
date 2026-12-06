@@ -78,6 +78,52 @@ jobs:
           echo "Imported media inventory:"
           find public/assets -type f -printf '%p (%s bytes)\n' | sort
 
+      - name: Download locally hosted, openly licensed photo textures
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p public/assets
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://upload.wikimedia.org/wikipedia/commons/b/be/Spider-Man_cosplay.jpg" \
+            --output public/assets/spiderman-cosplay.jpg
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://upload.wikimedia.org/wikipedia/commons/c/cb/Spider-Man_cosplay_2022.jpg" \
+            --output public/assets/spiderman-cosplay-2022.jpg
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://upload.wikimedia.org/wikipedia/commons/0/07/NYCC_2018_-_Iron_Man_Cosplayer.jpg" \
+            --output public/assets/ironman-nycc-2018.jpg
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://upload.wikimedia.org/wikipedia/commons/6/66/Iron_man_at_NYCC_2023.jpg" \
+            --output public/assets/ironman-nycc-2023.jpg
+          for photo in public/assets/spiderman-cosplay.jpg public/assets/spiderman-cosplay-2022.jpg public/assets/ironman-nycc-2018.jpg public/assets/ironman-nycc-2023.jpg; do
+            test -s "$photo"
+            file "$photo" | grep -qi 'JPEG image data'
+            echo "Verified $photo ($(wc -c < "$photo") bytes)"
+          done
+          cat > public/assets/photo-credits.txt <<'EOF'
+          JARVIS ROOM PHOTO CREDITS
+
+          Spider-Man cosplay.jpg
+          Author: ManoSolo13241324
+          License: Creative Commons Attribution-ShareAlike 4.0
+          Source: https://commons.wikimedia.org/wiki/File:Spider-Man_cosplay.jpg
+
+          Spider-Man cosplay 2022.jpg
+          Author: ManoSolo13241324
+          License: Creative Commons Attribution-ShareAlike 4.0
+          Source: https://commons.wikimedia.org/wiki/File:Spider-Man_cosplay_2022.jpg
+
+          NYCC 2018 - Iron Man Cosplayer.jpg
+          Author: Carter McKendry
+          License: Creative Commons Attribution 2.0
+          Source: https://commons.wikimedia.org/wiki/File:NYCC_2018_-_Iron_Man_Cosplayer.jpg
+
+          Iron man at NYCC 2023.jpg
+          Author: LostplanetKD73
+          License: Creative Commons Attribution-ShareAlike 4.0
+          Source: https://commons.wikimedia.org/wiki/File:Iron_man_at_NYCC_2023.jpg
+          EOF
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
